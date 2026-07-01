@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#F6F8FC">
+    <title>구미·칠곡 버스 도착정보</title>
+
+    <!-- =========================================================
+         1. 아래 두 곳에 발급받은 키를 붙여 넣으세요.
+         따옴표와 쉼표는 지우지 않습니다.
+         ========================================================= -->
+    <script>
+        window.BUS_APP_CONFIG = {
+            KAKAO_JAVASCRIPT_KEY: "1938bc7c43dfc0acb0fd021733ddd96d",
+            TAGO_SERVICE_KEY: "61a63f368537b5e5660bb073ed3d610de59c4982ec365edafebcfd749b87bc93"
+        };
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --ink: #0B1220;
+            --ink-soft: #5B6573;
+            --surface: #EBEFF5;
+            --panel: #F6F8FC;
+            --glass: rgba(255, 255, 255, 0.62);
+            --glass-strong: rgba(255, 255, 255, 0.78);
+            --line: rgba(15, 23, 42, 0.06);
+            --line-2: rgba(15, 23, 42, 0.10);
+            --theme: #0054A6;
+            --shadow-card: 0 10px 30px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+            --shadow-soft: 0 6px 18px -8px rgba(15, 23, 42, 0.14);
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            overscroll-behavior-y: none;
+            touch-action: pan-y;
+            background-color: var(--surface);
+            color: var(--ink);
+            letter-spacing: -0.01em;
+        }
+
+        #app {
+            background-color: var(--panel);
+        }
+
+        #home-screen,
+        #route-screen {
+            background-color: var(--panel);
+        }
+
+        #home-screen>header,
+        #route-header {
+            background-color: rgba(246, 248, 252, 0.72);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .list-card {
+            background: var(--glass);
+            backdrop-filter: blur(14px) saturate(160%);
+            -webkit-backdrop-filter: blur(14px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 22px;
+            box-shadow: var(--shadow-soft);
+            transition: transform 0.12s ease, box-shadow 0.2s ease;
+        }
+
+        .list-card:active {
+            transform: scale(0.975);
+            box-shadow: 0 3px 10px -6px rgba(15, 23, 42, 0.16);
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .pt-safe {
+            padding-top: max(20px, env(safe-area-inset-top));
+        }
+
+        .sect-title {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .sect-title::before {
+            content: "";
+            width: 4px;
+            height: 17px;
+            border-radius: 4px;
+            background-color: var(--theme);
+            transition: background-color 0.3s;
+        }
+
+        .stop-plate-base {
+            height: 40px;
+            background-color: var(--theme);
+            border-radius: 9999px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 0 18px;
+            box-shadow: 0 14px 30px -10px color-mix(in srgb, var(--theme) 45%, transparent);
+            transition: background-color 0.3s;
+        }
+
+        .stop-plate-pill {
+            background-color: #ffffff;
+            height: 56px;
+            padding: 0 23px;
+            border-radius: 9999px;
+            border: 3px solid var(--theme);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.30), 0 0 0 4px rgba(255, 255, 255, 0.7);
+            transition: border-color 0.3s;
+            max-width: 72%;
+        }
+
+        .bus-logo-circle {
+            width: 28px;
+            height: 28px;
+            background-color: var(--theme);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            box-shadow: 0 3px 8px -2px rgba(15, 23, 42, 0.30);
+            transition: background-color 0.3s;
+        }
+
+        #nav-indicator {
+            will-change: transform, width;
+        }
+
+        .nav-transition {
+            transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.2, 1),
+                width 0.34s cubic-bezier(0.2, 0.9, 0.2, 1);
+        }
+
+        #bottom-nav>div {
+            background-color: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(22px) saturate(190%);
+            -webkit-backdrop-filter: blur(22px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 12px 34px -10px rgba(15, 23, 42, 0.28);
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
+            background: #e9edf3;
+        }
+
+        .map-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+            background-color: #eef1f5;
+            z-index: 2;
+        }
+
+        .modal-sheet {
+            background-color: rgba(246, 248, 252, 0.96);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+        }
+
+        .arrival-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .route-badge {
+            min-width: 46px;
+            height: 29px;
+            padding: 0 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            background-color: var(--theme);
+            color: white;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .spinner {
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes slide-in {
+            from {
+                transform: translateY(100%);
+            }
+
+            to {
+                transform: translateY(0);
+            }
+        }
+
+        .animate-sheet {
+            animation: slide-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
+        }
+    </style>
+</head>
+
+<body class="w-full h-[100dvh] flex justify-center items-center overflow-hidden">
+    <div id="app"
+        class="w-full h-full max-w-[430px] relative flex flex-col overflow-hidden sm:border-x border-black/5 sm:shadow-2xl">
+
+        <!-- 홈 -->
+        <main id="home-screen" class="absolute inset-0 z-20 flex flex-col overflow-y-auto hide-scrollbar pb-28">
+            <header class="flex-none pt-safe z-40 sticky top-0">
+                <div class="px-5 pt-1 pb-2 flex justify-between items-center">
+                    <div>
+                        <h1 class="sect-title text-[20px] font-extrabold tracking-tight">구미·칠곡 버스</h1>
+                        <p id="data-state" class="text-[10px] font-bold text-gray-400 mt-1 ml-[13px]">API 키 확인 중</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="location-btn"
+                            class="w-9 h-9 flex items-center justify-center bg-white/70 border border-white/60 shadow-sm backdrop-blur rounded-full text-gray-500 active:scale-95 transition-all"
+                            aria-label="가까운 정류장">
+                            <i class="fa-solid fa-location-crosshairs text-[15px]"></i>
+                        </button>
+                        <button id="favorite-btn"
+                            class="w-9 h-9 flex items-center justify-center bg-white/70 border border-white/60 shadow-sm backdrop-blur rounded-full text-gray-400 active:scale-95 transition-all"
+                            aria-label="즐겨찾기">
+                            <i class="fa-regular fa-star text-[15px]"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="px-5 pt-3 space-y-6">
+                <section>
+                    <div class="flex gap-1.5 mb-5">
+                        <button id="region-gumi"
+                            class="region-btn px-4 py-1.5 rounded-full text-[11px] font-bold text-white shadow-sm border transition-all">구미시</button>
+                        <button id="region-chilgok"
+                            class="region-btn px-4 py-1.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-black/5 transition-all">칠곡군</button>
+                    </div>
+
+                    <button id="open-stop-selector"
+                        class="relative w-full flex items-center justify-center active:scale-95 transition-transform"
+                        aria-label="정류장 선택">
+                        <div class="stop-plate-base w-full">
+                            <div class="flex-1 text-left pl-2 pr-12 overflow-hidden">
+                                <span id="stop-no-left"
+                                    class="text-white/80 text-[11px] font-bold block truncate">정류장</span>
+                            </div>
+                            <div class="flex-1 text-right pr-2 pl-12 overflow-hidden">
+                                <span class="text-white text-[13px] font-bold block truncate">변경 <i
+                                        class="fa-solid fa-chevron-right text-[8px] ml-1"></i></span>
+                            </div>
+                        </div>
+                        <div class="stop-plate-pill">
+                            <div class="bus-logo-circle shrink-0"><i class="fa-solid fa-bus-simple"></i></div>
+                            <span id="selected-stop-name"
+                                class="text-lg font-black text-black whitespace-nowrap truncate">구미역</span>
+                        </div>
+                    </button>
+                </section>
+
+                <section>
+                    <div class="flex justify-between items-end mb-3 px-1">
+                        <h2 class="sect-title text-[19px] font-extrabold tracking-tight">도착 정보</h2>
+                        <div class="flex items-center gap-2">
+                            <span id="last-updated"
+                                class="text-[10px] font-bold text-gray-500 bg-white/70 border border-white/60 px-2.5 py-1 rounded-full shadow-sm">연동
+                                전</span>
+                            <button id="refresh-btn"
+                                class="w-7 h-7 flex items-center justify-center bg-white/70 border border-white/60 shadow-sm rounded-full text-gray-500 active:scale-95 transition-all"
+                                aria-label="새로고침">
+                                <i class="fa-solid fa-rotate-right text-[11px]"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="arrival-list" class="space-y-2.5"></div>
+                </section>
+
+                <section>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="destination-btn" class="list-card py-4 px-3 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-location-dot text-[15px]" style="color:var(--theme)"></i>
+                            <span class="text-[12px] font-bold">목적지 찾기</span>
+                        </button>
+                        <button id="route-map-btn" class="list-card py-4 px-3 flex items-center justify-center gap-2">
+                            <i class="fa-regular fa-map text-[15px]" style="color:var(--theme)"></i>
+                            <span class="text-[12px] font-bold">버스 노선</span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- 노선·지도 -->
+        <main id="route-screen" class="hidden absolute inset-0 z-20 overflow-hidden">
+            <div id="map"></div>
+            <div id="map-placeholder" class="map-placeholder">
+                <div class="list-card p-5 w-full max-w-[320px] text-center">
+                    <i class="fa-regular fa-map text-[25px] mb-3" style="color:var(--theme)"></i>
+                    <h2 class="text-[16px] font-extrabold">카카오 지도 키가 필요합니다</h2>
+                    <p class="text-[11px] text-gray-500 leading-relaxed mt-2">
+                        파일 상단의 <b>KAKAO_JAVASCRIPT_KEY</b>에<br>JavaScript 키를 붙여 넣으세요.
+                    </p>
+                </div>
+            </div>
+
+            <header id="route-header" class="absolute top-0 left-0 right-0 z-20 pt-safe pb-3 px-5 shadow-sm">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-[10px] font-bold text-gray-500 mb-1">노선·정류장 지도</p>
+                        <h2 id="map-title" class="text-[18px] font-extrabold">구미시 버스</h2>
+                    </div>
+                    <button id="map-search-btn"
+                        class="w-9 h-9 rounded-full bg-white/80 border border-white shadow-sm text-gray-600"
+                        aria-label="목적지 검색">
+                        <i class="fa-solid fa-magnifying-glass text-[13px]"></i>
+                    </button>
+                </div>
+            </header>
+
+            <div id="destination-panel" class="hidden absolute left-4 right-4 bottom-[102px] z-30">
+                <div class="bg-white/95 backdrop-blur-md border border-black/5 rounded-[26px] p-4 shadow-2xl">
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-bold text-gray-400 mb-1">목적지</p>
+                            <h3 id="destination-name" class="text-[16px] font-extrabold truncate"></h3>
+                            <p id="destination-address" class="text-[10px] text-gray-500 mt-1 truncate"></p>
+                        </div>
+                        <a id="open-kakao-route" target="_blank" rel="noopener"
+                            class="shrink-0 px-3 py-2 rounded-full text-[11px] font-bold text-white"
+                            style="background-color:var(--theme)">길찾기</a>
+                    </div>
+                    <div id="nearby-stop-result" class="mt-3 pt-3 border-t border-black/5 text-[11px] text-gray-600">
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 원본과 같은 하단 캡슐 메뉴 -->
+        <nav id="bottom-nav"
+            class="absolute bottom-7 left-1/2 -translate-x-1/2 z-[100] w-[78%] max-w-[262px] px-1.5 touch-pan-x select-none">
+            <div
+                class="flex items-center justify-between rounded-full p-1.5 gap-1 relative transition-all duration-300">
+                <div id="nav-indicator" class="absolute top-1.5 bottom-1.5 rounded-full z-0 nav-transition"
+                    style="left:6px; width:70px; background-color:var(--theme);"></div>
+
+                <button id="tab-back"
+                    class="relative py-2 flex-1 rounded-full group z-10 active:scale-90 transition-transform">
+                    <div class="flex flex-col items-center gap-[3px] pointer-events-none">
+                        <i class="fa-solid fa-chevron-left text-[15px] text-gray-400 transition-colors"></i>
+                        <span
+                            class="text-[9px] font-semibold text-gray-400 whitespace-nowrap transition-colors">뒤로</span>
+                    </div>
+                </button>
+                <button id="tab-home"
+                    class="relative py-2 flex-1 rounded-full group z-10 active:scale-90 transition-transform">
+                    <div class="flex flex-col items-center gap-[3px] pointer-events-none">
+                        <i class="fa-solid fa-house text-[15px] text-white drop-shadow-sm transition-colors"></i>
+                        <span class="text-[9px] text-white font-bold whitespace-nowrap transition-colors">홈</span>
+                    </div>
+                </button>
+                <button id="tab-route"
+                    class="relative py-2 flex-1 rounded-full group z-10 active:scale-90 transition-transform">
+                    <div class="flex flex-col items-center gap-[3px] pointer-events-none">
+                        <i class="fa-solid fa-route text-[15px] text-gray-400 transition-colors"></i>
+                        <span
+                            class="text-[9px] font-semibold text-gray-400 whitespace-nowrap transition-colors">노선</span>
+                    </div>
+                </button>
+            </div>
+        </nav>
+
+        <!-- 정류장 선택 모달 -->
+        <div id="stop-modal"
+            class="hidden absolute inset-0 z-[150] flex flex-col justify-end bg-black/40 backdrop-blur-sm">
+            <div
+                class="modal-sheet w-full h-[78%] rounded-t-[32px] shadow-2xl flex flex-col animate-sheet border-t border-black/5">
+                <div class="flex flex-col items-center pt-3 pb-3 border-b border-black/5 shrink-0">
+                    <div class="w-10 h-1 bg-gray-300 rounded-full mb-3"></div>
+                    <div class="w-full px-5 flex justify-between items-center">
+                        <div>
+                            <h2 id="stop-modal-title" class="text-[18px] font-extrabold">구미시 정류장</h2>
+                            <p class="text-[10px] text-gray-500 mt-1">정류장 이름 또는 번호 검색</p>
+                        </div>
+                        <button class="close-modal w-8 h-8 rounded-full bg-gray-200 text-gray-500" aria-label="닫기"><i
+                                class="fa-solid fa-xmark text-[12px]"></i></button>
+                    </div>
+                </div>
+                <div class="px-5 py-3">
+                    <div class="relative">
+                        <i
+                            class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-[12px]"></i>
+                        <input id="stop-search-input" type="search"
+                            class="w-full bg-white border border-black/5 rounded-[16px] py-3 pl-10 pr-4 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-blue-500/20"
+                            placeholder="예: 구미역">
+                    </div>
+                </div>
+                <div id="stop-results" class="flex-1 overflow-y-auto hide-scrollbar px-5 pb-8 space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- 목적지 검색 모달 -->
+        <div id="destination-modal"
+            class="hidden absolute inset-0 z-[150] flex flex-col justify-end bg-black/40 backdrop-blur-sm">
+            <div
+                class="modal-sheet w-full h-[78%] rounded-t-[32px] shadow-2xl flex flex-col animate-sheet border-t border-black/5">
+                <div class="flex flex-col items-center pt-3 pb-3 border-b border-black/5 shrink-0">
+                    <div class="w-10 h-1 bg-gray-300 rounded-full mb-3"></div>
+                    <div class="w-full px-5 flex justify-between items-center">
+                        <div>
+                            <h2 class="text-[18px] font-extrabold">목적지 찾기</h2>
+                            <p class="text-[10px] text-gray-500 mt-1">장소를 검색하면 가까운 정류장을 확인합니다</p>
+                        </div>
+                        <button class="close-modal w-8 h-8 rounded-full bg-gray-200 text-gray-500" aria-label="닫기"><i
+                                class="fa-solid fa-xmark text-[12px]"></i></button>
+                    </div>
+                </div>
+                <div class="px-5 py-3">
+                    <div class="relative">
+                        <i
+                            class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-[12px]"></i>
+                        <input id="destination-input" type="search"
+                            class="w-full bg-white border border-black/5 rounded-[16px] py-3 pl-10 pr-4 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-blue-500/20"
+                            placeholder="목적지 이름 입력">
+                    </div>
+                </div>
+                <div id="destination-results" class="flex-1 overflow-y-auto hide-scrollbar px-5 pb-8 space-y-2"></div>
+            </div>
+        </div>
+
+        <div id="toast"
+            class="hidden absolute left-1/2 -translate-x-1/2 bottom-[105px] z-[200] max-w-[85%] px-4 py-2.5 rounded-full bg-[#111827]/90 text-white text-[11px] font-bold text-center shadow-xl">
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const CONFIG = window.BUS_APP_CONFIG;
+            const REGION = {
+                gumi: { name: "구미시", match: "구미", fallbackCode: "37050", color: "#0054A6", center: [36.1195, 128.3446] },
+                chilgok: { name: "칠곡군", match: "칠곡", fallbackCode: "37390", color: "#2F7D56", center: [35.9954, 128.4017] }
+            };
+            const SAMPLE_STOPS = {
+                gumi: [
+                    { nodeid: "SAMPLE-GUMI-1", nodenm: "구미역", nodeno: "10001", gpslati: 36.1281, gpslong: 128.3310 },
+                    { nodeid: "SAMPLE-GUMI-2", nodenm: "구미종합터미널", nodeno: "10036", gpslati: 36.1206, gpslong: 128.3440 },
+                    { nodeid: "SAMPLE-GUMI-3", nodenm: "구미시청", nodeno: "10052", gpslati: 36.1196, gpslong: 128.3445 }
+                ],
+                chilgok: [
+                    { nodeid: "SAMPLE-CHILGOK-1", nodenm: "왜관역", nodeno: "39001", gpslati: 35.9924, gpslong: 128.3999 },
+                    { nodeid: "SAMPLE-CHILGOK-2", nodenm: "왜관남부정류장", nodeno: "39012", gpslati: 35.9848, gpslong: 128.3974 },
+                    { nodeid: "SAMPLE-CHILGOK-3", nodenm: "석적읍행정복지센터", nodeno: "39145", gpslati: 36.0741, gpslong: 128.4103 }
+                ]
+            };
+
+            const state = {
+                region: "gumi",
+                selectedStop: SAMPLE_STOPS.gumi[0],
+                stops: { gumi: null, chilgok: null },
+                cityCodes: {},
+                map: null,
+                marker: null,
+                places: null,
+                activeTab: "home"
+            };
+
+            const $ = selector => document.querySelector(selector);
+            const $$ = selector => [...document.querySelectorAll(selector)];
+
+            const hasKey = value => value && !value.includes("여기에_");
+            const hasTagoKey = () => hasKey(CONFIG.TAGO_SERVICE_KEY);
+            const hasKakaoKey = () => hasKey(CONFIG.KAKAO_JAVASCRIPT_KEY);
+
+            function setTheme() {
+                const region = REGION[state.region];
+                document.documentElement.style.setProperty("--theme", region.color);
+                $("#region-gumi").className = state.region === "gumi"
+                    ? "region-btn px-4 py-1.5 rounded-full text-[11px] font-bold text-white shadow-sm border transition-all"
+                    : "region-btn px-4 py-1.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-black/5 transition-all";
+                $("#region-chilgok").className = state.region === "chilgok"
+                    ? "region-btn px-4 py-1.5 rounded-full text-[11px] font-bold text-white shadow-sm border transition-all"
+                    : "region-btn px-4 py-1.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-black/5 transition-all";
+                $$(".region-btn").forEach(button => {
+                    const active = button.classList.contains("text-white");
+                    button.style.backgroundColor = active ? region.color : "";
+                    button.style.borderColor = active ? region.color : "";
+                });
+                $("#stop-modal-title").textContent = `${region.name} 정류장`;
+                $("#map-title").textContent = `${region.name} 버스`;
+                $("#nav-indicator").style.backgroundColor = region.color;
+                if (state.map && window.kakao) {
+                    state.map.setCenter(new kakao.maps.LatLng(...region.center));
+                }
+            }
+
+            function updateStopPlate() {
+                $("#selected-stop-name").textContent = state.selectedStop.nodenm;
+                $("#stop-no-left").textContent = state.selectedStop.nodeno ? `정류장 ${state.selectedStop.nodeno}` : "정류장";
+            }
+
+            function renderKeyStatus() {
+                const status = $("#data-state");
+                if (hasTagoKey()) {
+                    status.textContent = "TAGO 실시간 정보";
+                    status.className = "text-[10px] font-bold text-emerald-600 mt-1 ml-[13px]";
+                } else {
+                    status.textContent = "파일 상단에 TAGO 인증키를 입력하세요";
+                    status.className = "text-[10px] font-bold text-amber-600 mt-1 ml-[13px]";
+                }
+            }
+
+            function renderArrivalMessage(title, description, icon = "fa-key") {
+                $("#arrival-list").innerHTML = `
+                    <div class="list-card p-5 text-center">
+                        <i class="fa-solid ${icon} text-[20px] mb-3" style="color:var(--theme)"></i>
+                        <p class="text-[14px] font-extrabold">${escapeHtml(title)}</p>
+                        <p class="text-[11px] text-gray-500 mt-2 leading-relaxed">${escapeHtml(description)}</p>
+                    </div>`;
+            }
+
+            function escapeHtml(value) {
+                return String(value).replace(/[&<>"']/g, char => ({
+                    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+                })[char]);
+            }
+
+            function normalizeItems(items) {
+                if (!items || !items.item) return [];
+                return Array.isArray(items.item) ? items.item : [items.item];
+            }
+
+            function serviceKey() {
+                try { return decodeURIComponent(CONFIG.TAGO_SERVICE_KEY.trim()); }
+                catch { return CONFIG.TAGO_SERVICE_KEY.trim(); }
+            }
+
+            async function tagoFetch(service, operation, params = {}) {
+                if (!hasTagoKey()) throw new Error("TAGO 인증키가 입력되지 않았습니다.");
+                const query = new URLSearchParams({
+                    serviceKey: serviceKey(),
+                    _type: "json",
+                    pageNo: "1",
+                    numOfRows: "9999",
+                    ...params
+                });
+                const response = await fetch(`https://apis.data.go.kr/1613000/${service}/${operation}?${query}`);
+                const text = await response.text();
+                if (!response.ok) throw new Error(response.status === 401 ? "TAGO 인증키를 확인하세요." : `API 오류 ${response.status}`);
+                let json;
+                try { json = JSON.parse(text); }
+                catch { throw new Error("TAGO 응답을 읽을 수 없습니다."); }
+                const header = json?.response?.header;
+                if (header && header.resultCode !== "00") throw new Error(header.resultMsg || "TAGO 요청에 실패했습니다.");
+                return json?.response?.body || {};
+            }
+
+            async function getCityCode(region) {
+                if (state.cityCodes[region]) return state.cityCodes[region];
+                const body = await tagoFetch("BusSttnInfoInqireService", "getCtyCodeList", { numOfRows: "500" });
+                const city = normalizeItems(body.items).find(item =>
+                    String(item.cityname || item.citynm || "").includes(REGION[region].match)
+                );
+                if (!city) {
+                    if (region === "gumi") return REGION[region].fallbackCode;
+                    throw new Error("TAGO 제공 도시에서 칠곡군을 찾지 못했습니다.");
+                }
+                state.cityCodes[region] = String(city.citycode || city.cityCode);
+                return state.cityCodes[region];
+            }
+
+            async function loadStops() {
+                if (state.stops[state.region]) return state.stops[state.region];
+                const cityCode = await getCityCode(state.region);
+                const body = await tagoFetch("BusSttnInfoInqireService", "getSttnNoList", { cityCode });
+                const stops = normalizeItems(body.items).map(item => ({
+                    nodeid: String(item.nodeid || ""),
+                    nodenm: String(item.nodenm || "이름 없는 정류장"),
+                    nodeno: String(item.nodeno || ""),
+                    gpslati: Number(item.gpslati),
+                    gpslong: Number(item.gpslong)
+                })).filter(item => item.nodeid);
+                if (!stops.length) throw new Error("정류장 정보가 없습니다.");
+                state.stops[state.region] = stops;
+                return stops;
+            }
+
+            async function loadArrivals() {
+                if (!hasTagoKey()) {
+                    $("#last-updated").textContent = "연동 전";
+                    renderArrivalMessage("TAGO 인증키를 입력하세요", "파일 상단 설정 구역에 Decoding 인증키를 붙여 넣으면 실시간 정보가 표시됩니다.");
+                    return;
+                }
+                if (state.selectedStop.nodeid.startsWith("SAMPLE-")) {
+                    renderArrivalMessage("실제 정류장을 선택하세요", "정류장 선택에서 API 정류장을 고르면 도착정보를 조회합니다.", "fa-bus-simple");
+                    return;
+                }
+
+                const icon = $("#refresh-btn i");
+                icon.classList.add("spinner");
+                try {
+                    const cityCode = await getCityCode(state.region);
+                    const body = await tagoFetch("ArvlInfoInqireService", "getSttnAcctoArvlPrearngeInfoList", {
+                        cityCode,
+                        nodeId: state.selectedStop.nodeid,
+                        numOfRows: "100"
+                    });
+                    const arrivals = normalizeItems(body.items)
+                        .map(item => ({
+                            routeno: String(item.routeno || "-"),
+                            arrtime: Number(item.arrtime || 0),
+                            count: Number(item.arrprevstationcnt || 0),
+                            type: String(item.vehicletp || "일반버스")
+                        }))
+                        .filter(item => item.arrtime > 0)
+                        .sort((a, b) => a.arrtime - b.arrtime);
+
+                    if (!arrivals.length) {
+                        renderArrivalMessage("도착 예정 버스가 없습니다", "운행 종료 또는 도착정보 제공 전일 수 있습니다.", "fa-bus-simple");
+                    } else {
+                        $("#arrival-list").innerHTML = arrivals.slice(0, 8).map(item => `
+                            <div class="list-card p-4 arrival-row">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="route-badge">${escapeHtml(item.routeno)}</span>
+                                        <span class="text-[11px] font-bold text-gray-500">${escapeHtml(item.type)}</span>
+                                    </div>
+                                    <p class="text-[11px] font-semibold text-gray-600 mt-2">${item.count > 0 ? `${item.count}개 정류장 전` : "정류장 진입 중"}</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[21px] font-black" style="color:${item.arrtime <= 180 ? "#E05C39" : "var(--theme)"}">${item.arrtime <= 60 ? "곧 도착" : `${Math.ceil(item.arrtime / 60)}분`}</p>
+                                    <p class="text-[9px] font-bold text-gray-400 mt-1">도착 예정</p>
+                                </div>
+                            </div>`).join("");
+                    }
+                    const now = new Date();
+                    $("#last-updated").textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 갱신`;
+                } catch (error) {
+                    renderArrivalMessage("도착정보를 불러오지 못했습니다", error.message, "fa-circle-exclamation");
+                    showToast(error.message);
+                } finally {
+                    icon.classList.remove("spinner");
+                }
+            }
+
+            function renderStopResults(stops, query = "") {
+                const keyword = query.trim().toLowerCase();
+                const result = stops.filter(stop =>
+                    !keyword ||
+                    stop.nodenm.toLowerCase().includes(keyword) ||
+                    stop.nodeno.toLowerCase().includes(keyword)
+                ).slice(0, 60);
+                $("#stop-results").innerHTML = result.map((stop, index) => `
+                    <button data-stop-index="${index}" class="list-card w-full px-4 py-3 flex justify-between items-center text-left">
+                        <span class="min-w-0">
+                            <span class="block text-[13px] font-extrabold truncate">${escapeHtml(stop.nodenm)}</span>
+                            <span class="block text-[10px] text-gray-500 mt-1">${escapeHtml(stop.nodeno || "정류장 번호 없음")}</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right text-[9px] text-gray-400"></i>
+                    </button>`).join("") || `
+                        <div class="py-12 text-center text-[12px] font-bold text-gray-400">검색 결과가 없습니다.</div>`;
+                $$("[data-stop-index]").forEach(button => button.addEventListener("click", () => {
+                    state.selectedStop = result[Number(button.dataset.stopIndex)];
+                    updateStopPlate();
+                    closeModals();
+                    loadArrivals();
+                    moveMapToStop();
+                }));
+            }
+
+            async function openStopModal() {
+                $("#stop-modal").classList.remove("hidden");
+                $("#stop-search-input").value = "";
+                $("#stop-results").innerHTML = `<div class="py-12 text-center text-[12px] font-bold text-gray-400"><i class="fa-solid fa-circle-notch spinner mr-2"></i>정류장 불러오는 중</div>`;
+                if (!hasTagoKey()) {
+                    renderStopResults(SAMPLE_STOPS[state.region]);
+                    return;
+                }
+                try {
+                    const stops = await loadStops();
+                    renderStopResults(stops);
+                } catch (error) {
+                    renderStopResults(SAMPLE_STOPS[state.region]);
+                    showToast(`${error.message} 기본 목록을 표시합니다.`);
+                }
+            }
+
+            function loadKakaoMap() {
+                if (!hasKakaoKey()) return;
+                const script = document.createElement("script");
+                script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(CONFIG.KAKAO_JAVASCRIPT_KEY.trim())}&libraries=services&autoload=false`;
+                script.onload = () => kakao.maps.load(initMap);
+                script.onerror = () => showToast("카카오 지도 키 또는 등록 도메인을 확인하세요.");
+                document.head.appendChild(script);
+            }
+
+            function initMap() {
+                const center = REGION[state.region].center;
+                state.map = new kakao.maps.Map($("#map"), {
+                    center: new kakao.maps.LatLng(...center),
+                    level: 5
+                });
+                state.places = new kakao.maps.services.Places();
+                $("#map-placeholder").classList.add("hidden");
+                moveMapToStop();
+            }
+
+            function moveMapToStop() {
+                if (!state.map || !window.kakao || !Number.isFinite(state.selectedStop.gpslati)) return;
+                const position = new kakao.maps.LatLng(state.selectedStop.gpslati, state.selectedStop.gpslong);
+                state.map.setCenter(position);
+                if (state.marker) state.marker.setMap(null);
+                state.marker = new kakao.maps.Marker({ map: state.map, position });
+            }
+
+            function openDestinationModal() {
+                $("#destination-modal").classList.remove("hidden");
+                $("#destination-input").value = "";
+                $("#destination-results").innerHTML = hasKakaoKey()
+                    ? `<div class="py-12 text-center text-[12px] font-bold text-gray-400">목적지 이름을 입력하세요.</div>`
+                    : `<div class="list-card p-5 text-center"><p class="text-[13px] font-extrabold">카카오 JavaScript 키가 필요합니다</p><p class="text-[10px] text-gray-500 mt-2">파일 상단 설정 구역에 키를 입력하세요.</p></div>`;
+                setTimeout(() => $("#destination-input").focus(), 100);
+            }
+
+            function searchDestination(keyword) {
+                if (!state.places || !keyword.trim()) return;
+                state.places.keywordSearch(keyword.trim(), (results, status) => {
+                    if (status !== kakao.maps.services.Status.OK) {
+                        $("#destination-results").innerHTML = `<div class="py-12 text-center text-[12px] font-bold text-gray-400">검색 결과가 없습니다.</div>`;
+                        return;
+                    }
+                    $("#destination-results").innerHTML = results.map((place, index) => `
+                        <button data-place-index="${index}" class="list-card w-full px-4 py-3 flex justify-between items-center text-left">
+                            <span class="min-w-0">
+                                <span class="block text-[13px] font-extrabold truncate">${escapeHtml(place.place_name)}</span>
+                                <span class="block text-[10px] text-gray-500 mt-1 truncate">${escapeHtml(place.road_address_name || place.address_name)}</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right text-[9px] text-gray-400"></i>
+                        </button>`).join("");
+                    $$("[data-place-index]").forEach(button => button.addEventListener("click", () => {
+                        selectDestination(results[Number(button.dataset.placeIndex)]);
+                    }));
+                }, {
+                    location: new kakao.maps.LatLng(...REGION[state.region].center),
+                    radius: 30000
+                });
+            }
+
+            async function selectDestination(place) {
+                closeModals();
+                switchTab("route");
+                const lat = Number(place.y);
+                const lng = Number(place.x);
+                const position = new kakao.maps.LatLng(lat, lng);
+                state.map.setCenter(position);
+                state.map.setLevel(4);
+                if (state.marker) state.marker.setMap(null);
+                state.marker = new kakao.maps.Marker({ map: state.map, position });
+
+                $("#destination-name").textContent = place.place_name;
+                $("#destination-address").textContent = place.road_address_name || place.address_name;
+                $("#open-kakao-route").href = `https://map.kakao.com/link/to/${encodeURIComponent(place.place_name)},${lat},${lng}`;
+                $("#destination-panel").classList.remove("hidden");
+                $("#nearby-stop-result").textContent = "가까운 정류장을 확인하는 중입니다.";
+
+                if (!hasTagoKey()) {
+                    $("#nearby-stop-result").textContent = "TAGO 인증키를 입력하면 목적지 주변 정류장을 표시합니다.";
+                    return;
+                }
+                try {
+                    const body = await tagoFetch("BusSttnInfoInqireService", "getCrdntPrxmtSttnList", {
+                        gpsLati: String(lat),
+                        gpsLong: String(lng),
+                        numOfRows: "10"
+                    });
+                    const stops = normalizeItems(body.items);
+                    $("#nearby-stop-result").innerHTML = stops.length
+                        ? `<b class="text-[#111827]">가까운 정류장</b><br>${stops.slice(0, 3).map(stop => escapeHtml(stop.nodenm)).join(" · ")}`
+                        : "반경 500m 안에 제공되는 정류장이 없습니다.";
+                } catch (error) {
+                    $("#nearby-stop-result").textContent = error.message;
+                }
+            }
+
+            function switchRegion(region) {
+                state.region = region;
+                state.selectedStop = SAMPLE_STOPS[region][0];
+                setTheme();
+                updateStopPlate();
+                loadArrivals();
+            }
+
+            function updateTabUI(activeId) {
+                const tabs = ["tab-back", "tab-home", "tab-route"];
+                const activeIndex = tabs.indexOf(activeId);
+                const navButtons = $$("#bottom-nav button");
+                const target = navButtons[activeIndex];
+                if (target) {
+                    $("#nav-indicator").style.width = `${target.offsetWidth}px`;
+                    $("#nav-indicator").style.transform = `translateX(${target.offsetLeft - 6}px)`;
+                    $("#nav-indicator").style.boxShadow = `0 6px 16px -4px ${REGION[state.region].color}80`;
+                }
+                tabs.forEach(id => {
+                    const button = $(`#${id}`);
+                    const icon = button.querySelector("i");
+                    const label = button.querySelector("span");
+                    const active = id === activeId;
+                    icon.classList.toggle("text-white", active);
+                    icon.classList.toggle("drop-shadow-sm", active);
+                    icon.classList.toggle("text-gray-400", !active);
+                    label.className = active
+                        ? "text-[9px] text-white font-bold whitespace-nowrap transition-colors"
+                        : "text-[9px] font-semibold text-gray-400 whitespace-nowrap transition-colors";
+                });
+            }
+
+            function switchTab(tab) {
+                state.activeTab = tab;
+                $("#home-screen").classList.toggle("hidden", tab !== "home");
+                $("#route-screen").classList.toggle("hidden", tab !== "route");
+                updateTabUI(tab === "home" ? "tab-home" : "tab-route");
+                if (tab === "route" && state.map) {
+                    setTimeout(() => {
+                        state.map.relayout();
+                        moveMapToStop();
+                    }, 30);
+                }
+            }
+
+            function closeModals() {
+                $("#stop-modal").classList.add("hidden");
+                $("#destination-modal").classList.add("hidden");
+            }
+
+            let toastTimer;
+            function showToast(message) {
+                clearTimeout(toastTimer);
+                const toast = $("#toast");
+                toast.textContent = message;
+                toast.classList.remove("hidden");
+                toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+            }
+
+            function bindEvents() {
+                $("#region-gumi").addEventListener("click", () => switchRegion("gumi"));
+                $("#region-chilgok").addEventListener("click", () => switchRegion("chilgok"));
+                $("#open-stop-selector").addEventListener("click", openStopModal);
+                $("#refresh-btn").addEventListener("click", loadArrivals);
+                $("#destination-btn").addEventListener("click", openDestinationModal);
+                $("#map-search-btn").addEventListener("click", openDestinationModal);
+                $("#route-map-btn").addEventListener("click", () => switchTab("route"));
+                $("#tab-home").addEventListener("click", () => switchTab("home"));
+                $("#tab-route").addEventListener("click", () => switchTab("route"));
+                $("#tab-back").addEventListener("click", () => {
+                    if (history.length > 1) history.back();
+                    else location.href = "https://won429.github.io/enjoy-app/";
+                });
+                $$(".close-modal").forEach(button => button.addEventListener("click", closeModals));
+                $("#stop-search-input").addEventListener("input", async event => {
+                    const stops = state.stops[state.region] || SAMPLE_STOPS[state.region];
+                    renderStopResults(stops, event.target.value);
+                });
+                let destinationTimer;
+                $("#destination-input").addEventListener("input", event => {
+                    clearTimeout(destinationTimer);
+                    destinationTimer = setTimeout(() => searchDestination(event.target.value), 250);
+                });
+                $("#location-btn").addEventListener("click", () => showToast("위치 기반 정류장 검색은 API 확인 후 연결합니다."));
+                $("#favorite-btn").addEventListener("click", event => {
+                    const icon = event.currentTarget.querySelector("i");
+                    icon.classList.toggle("fa-regular");
+                    icon.classList.toggle("fa-solid");
+                    event.currentTarget.classList.toggle("text-yellow-400");
+                });
+            }
+
+            function init() {
+                bindEvents();
+                setTheme();
+                updateStopPlate();
+                renderKeyStatus();
+                loadArrivals();
+                loadKakaoMap();
+                setTimeout(() => updateTabUI("tab-home"), 0);
+            }
+
+            init();
+        })();
+    </script>
+</body>
+
+</html>
